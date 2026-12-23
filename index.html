@@ -21,7 +21,7 @@ h2{font-size:18px;margin:4px 22px 0}.m{color:var(--mut);font-size:13px}
 <style>
 header{position:relative;flex:1;padding-bottom:105px;background:linear-gradient(var(--top),var(--low) 75%);overflow:hidden;color:var(--ink)}
 header svg{position:absolute;bottom:0;width:100%;height:140px}
-#top{position:relative;padding:max(16px,calc(env(safe-area-inset-top) + 4px)) 16px 0;text-align:center}
+#top{position:relative;padding:max(16px,calc(env(safe-area-inset-top) + 36px)) 16px 0;text-align:center}
 h1{margin:0;font-size:24px}
 #wake{font-size:66px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 #orb{position:absolute;right:42px;bottom:75px;width:66px;height:66px;border-radius:50%;background:var(--orb);box-shadow:0 0 40px var(--orb)}
@@ -47,9 +47,18 @@ header g[stroke]{animation:shim 4s ease-in-out infinite alternate}@keyframes shi
 .page{display:none}.page.on{display:block;animation:rise .45s cubic-bezier(.2,.8,.2,1)}@keyframes rise{from{opacity:0;transform:translateY(12px)}}
 #picker{position:relative;height:64px}
 #mark{position:absolute;left:50%;top:4px;width:56px;height:56px;margin-left:-28px;border-radius:16px;background:#a9d4ff;opacity:.32}
-#sleep{position:relative;height:64px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
-#sleep span{position:absolute;top:0;left:40%;width:20%;height:64px;display:grid;place-items:center;font:600 19px/1 Montserrat,system-ui,sans-serif;color:#fff;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s}
-#sleep.drag span{transition:none}
+#sleep{position:relative;display:flex;height:64px;overflow-x:scroll;overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;user-select:none;-webkit-user-select:none;outline:none}
+#sleep::-webkit-scrollbar{display:none}
+#sleep::before,#sleep::after{content:"";flex:0 0 40%}
+#sleep div{flex:0 0 20%;height:64px;display:grid;place-items:center;scroll-snap-align:center;overflow:hidden}
+/* only the inner text scales, so the snap positions never move */
+#sleep span{font:600 19px/1 Montserrat,system-ui,sans-serif;color:#fff;opacity:.75;transition:transform .16s ease-out,opacity .16s ease-out}
+#sleep .sel span{transform:scale(1.2);opacity:1}
+#picker::before,#picker::after{content:"";position:absolute;z-index:1;top:0;width:36%;height:64px;pointer-events:none}
+#picker::before{left:0;background:linear-gradient(90deg,#243759 8%,#24375900)}
+#picker::after{right:0;background:linear-gradient(270deg,#243759 8%,#24375900)}
+#picker:focus-within #mark{opacity:.42}
+.rolling #orb,.rolling #stars,.rolling header g[stroke]{animation-play-state:paused!important}
 #round{min-height:4.2em}
 #alarm{display:block;margin:8px 0;padding:10px;border-radius:16px;background:rgba(169,212,255,.32);color:#fff;font-weight:600;text-align:center;text-decoration:none;transition:transform .15s;-webkit-tap-highlight-color:transparent}#alarm:active{transform:scale(.97)}#alarm[hidden]{display:none}
 #tips .card{font-size:14px;line-height:1.3;padding:8px 14px;margin:6px 20px}#p1 p{font-size:11px;margin-top:4px!important;margin-bottom:0}
@@ -67,29 +76,30 @@ nav button span{display:block;font-size:18px}nav button:active{transform:scale(.
 const $=i=>document.getElementById(i);
 const add=(d,m)=>new Date(+d+m*60000);
 const at=(d,h,m,days=0)=>{const x=new Date(d);x.setDate(x.getDate()+days);x.setHours(h,m,0,0);return x};
-const hm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-const long=d=>d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const longFmt=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}),long=d=>longFmt.format(d);
 const hours=Array.from({length:15},(_,i)=>3+i/2),box=$('sleep');
 let sel=7.5;
 try{const v=+localStorage.getItem('sleep');if(hours.includes(v))sel=v}catch(e){}
-box.innerHTML=hours.map(h=>'<span role="option">'+h+'</span>').join('');
+box.innerHTML=hours.map(h=>'<div role="option"><span>'+h+'</span></div>').join('');
 const items=[...box.children];
-let pos=hours.indexOf(sel),x0=0,p0=0,dragging=false,moved=false;
-function draw(){items.forEach((el,i)=>{const d=i-pos,a=Math.abs(d);
- el.style.transform='translateX('+d*100+'%) scale('+(1+.2*Math.max(0,1-a))+')';
- el.style.opacity=Math.max(0,a<1?1-.3*a:.7-.42*(a-1));
- el.setAttribute('aria-selected',hours[i]===sel)})}
-function pick(p){const i=Math.max(0,Math.min(14,Math.round(p)));if(hours[i]!==sel){sel=hours[i];try{localStorage.setItem('sleep',sel)}catch(e){}render()}}
-function settle(i){pos=Math.max(0,Math.min(14,Math.round(i)));pick(pos);draw()}
-box.addEventListener('pointerdown',e=>{dragging=true;moved=false;x0=e.clientX;p0=pos;try{box.setPointerCapture(e.pointerId)}catch(_){}box.classList.add('drag')});
-box.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-x0;if(Math.abs(dx)>6)moved=true;pos=Math.max(0,Math.min(14,p0-dx/(box.offsetWidth/5)));pick(pos);draw()});
-function end(e){if(!dragging)return;dragging=false;box.classList.remove('drag');
- const r=box.getBoundingClientRect();
- settle(moved||e.type==='pointercancel'?pos:pos+Math.round((e.clientX-r.left-r.width/2)/(r.width/5)))}
-box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
-box.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();settle(pos+d)}});
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let rolling=false,rest=0;
+// The phone does the scrolling, momentum and snapping; this only reads where it is.
+const slot=()=>items[0].offsetWidth;
+const go=(i,smooth)=>box.scrollTo({left:Math.max(0,Math.min(14,i))*slot(),behavior:smooth&&!still?'smooth':'auto'});
+function mark(){items.forEach((el,i)=>{const on=hours[i]===sel;el.classList.toggle('sel',on);el.setAttribute('aria-selected',on)})}
+function rested(){rolling=false;document.body.classList.remove('rolling');try{localStorage.setItem('sleep',sel)}catch(e){}}
+box.addEventListener('scroll',()=>{if(!slot())return;
+ if(!rolling){rolling=true;document.body.classList.add('rolling')}
+ clearTimeout(rest);rest=setTimeout(rested,140);
+ const i=Math.max(0,Math.min(14,Math.round(box.scrollLeft/slot())));
+ if(hours[i]!==sel){sel=hours[i];mark();render()}},{passive:true});
+items.forEach((el,i)=>el.addEventListener('click',()=>go(i,true)));
+box.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();go(hours.indexOf(sel)+d,true)}});
+addEventListener('resize',()=>{if(slot())go(hours.indexOf(sel))});
 const btns=[...document.querySelectorAll('nav button')];
-btns.forEach((b,i)=>b.addEventListener('click',()=>{btns.forEach((x,j)=>{x.classList.toggle('on',i===j);$('p'+j).classList.toggle('on',i===j)})}));
+btns.forEach((b,i)=>b.addEventListener('click',()=>{btns.forEach((x,j)=>{x.classList.toggle('on',i===j);$('p'+j).classList.toggle('on',i===j)});if(i===0)go(hours.indexOf(sel))}));
 function render(){
  const now=new Date(),h=now.getHours(),back=h<5?-1:0;
  const ideal=at(now,22,45,back),late=now>ideal,bed=late?now:ideal;
@@ -97,7 +107,7 @@ function render(){
  document.body.classList.toggle('night',h>=18||h<6);
  $('hello').textContent=h<5||h>=22?'Good night':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
  $('date').textContent=now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' · '+hm(now);
- const w=$('wake');if(w.textContent!==hm(wake)){w.textContent=hm(wake);w.classList.remove('pop');void w.offsetWidth;w.classList.add('pop')}$('day').textContent=long(wake);
+ const w=$('wake');if(w.textContent!==hm(wake)){w.textContent=hm(wake);}$('day').textContent=long(wake);
  const al=$('alarm');al.hidden=wake-now>=864e5;
  al.textContent='Set '+hm(wake)+' alarm';al.href='shortcuts://run-shortcut?name=Circa%20Alarm&input=text&text='+encodeURIComponent(hm(wake));
  const lateWake=wake>at(now,8,0,back+1);
@@ -105,5 +115,5 @@ function render(){
  $('round').textContent=(want===n*1.5?'':want+'h rounds to ')+n*1.5+' hours ('+n+' sleep cycles). '+(late?'Go to sleep now.':'Lights out at '+hm(bed)+'.')+(lateWake?' That is a late wake-up.':'');
  if(!$('tips').children.length)$('tips').innerHTML=['Get daylight soon after waking','Keep a similar wake time every day','Keep the bedroom dark, cool and quiet'].map(t=>'<div class="card">'+t+'</div>').join('');
 }
-render();draw();setInterval(render,15000);document.addEventListener('visibilitychange',render);
+mark();render();go(hours.indexOf(sel));setInterval(render,15000);document.addEventListener('visibilitychange',render);
 </script></body></html>
