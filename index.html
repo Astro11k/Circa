@@ -31,6 +31,7 @@ h1{margin:0;font-size:24px}
 header g[stroke]{animation:shim 4s ease-in-out infinite alternate}@keyframes shim{to{opacity:.25;transform:translateX(-8px)}}
 #wake.pop{animation:pop .35s ease-out}@keyframes pop{from{opacity:.35;transform:translateY(6px)}}
 #stars{animation:twinkle 3s ease-in-out infinite alternate}@keyframes twinkle{to{opacity:.35}}
+#alarm{display:inline-block;margin-top:10px;padding:8px 20px;border-radius:14px;background:#a9d4ff;color:#13233f;font-weight:700;text-decoration:none}#alarm[hidden]{display:none}
 #stars{display:none;position:absolute;inset:0;background:radial-gradient(1px 1px at 12% 18%,#fff,#0000),radial-gradient(1px 1px at 82% 12%,#fff,#0000),radial-gradient(1px 1px at 65% 40%,#fff,#0000),radial-gradient(1px 1px at 28% 52%,#fff,#0000),radial-gradient(1px 1px at 92% 46%,#fff,#0000),radial-gradient(1px 1px at 44% 8%,#fff,#0000)}
 .night #stars{display:block}
 </style>
@@ -42,7 +43,7 @@ header g[stroke]{animation:shim 4s ease-in-out infinite alternate}@keyframes shi
 <path d="M0 172Q200 150 400 172V250H0Z" fill="#2c4673"/>
 <g stroke="var(--orb)" stroke-width="3" stroke-linecap="round" opacity=".6"><path d="M285 180h70M298 192h44M308 204h24M70 196h40M140 214h60"/></g>
 <path d="M0 225Q120 200 250 232T400 220V250H0Z" fill="#172744"/></svg>
-<div id="top"><h1 id="hello"></h1><div id="date"></div><div style="margin-top:6px">Wake up at</div><div id="wake">--:--</div><div id="day"></div></div></header>
+<div id="top"><h1 id="hello"></h1><div id="date"></div><div style="margin-top:6px">Wake up at</div><div id="wake">--:--</div><div id="day"></div><a id="alarm" hidden></a></div></header>
 <style>
 .page{display:none}.page.on{display:block;animation:rise .45s cubic-bezier(.2,.8,.2,1)}@keyframes rise{from{opacity:0;transform:translateY(12px)}}
 #picker{position:relative;height:64px}
@@ -97,6 +98,8 @@ function render(){
  $('hello').textContent=h<5||h>=22?'Good night':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
  $('date').textContent=now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' · '+hm(now);
  const w=$('wake');if(w.textContent!==hm(wake)){w.textContent=hm(wake);w.classList.remove('pop');void w.offsetWidth;w.classList.add('pop')}$('day').textContent=long(wake);
+ const al=$('alarm');al.hidden=!location.hostname.endsWith('github.io')||wake-now>=864e5;
+ al.textContent='⏰ Set '+hm(wake)+' alarm';al.href='shortcuts://run-shortcut?name=Circa%20Alarm&input=text&text='+encodeURIComponent(hm(wake));
  const lateWake=wake>at(now,8,0,back+1);
  
  $('round').textContent=(want===n*1.5?'':want+'h rounds to ')+n*1.5+' hours ('+n+' sleep cycles). '+(late?'Go to sleep now.':'Lights out at '+hm(bed)+'.')+(lateWake?' That is a late wake-up.':'');
